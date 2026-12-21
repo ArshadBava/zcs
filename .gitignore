@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.sqlite3
+media/
+node_modules/
+.env
