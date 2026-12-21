@@ -25,3 +25,16 @@ class QuizApiTests(TestCase):
         self.quiz.is_published = False
         self.quiz.save()
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_csv_import(self):
+        from django.contrib.auth.models import User
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.client.force_login(User.objects.create_superuser("t", "t@example.com", "pw"))
+        data = "question,a,b,c,d,correct,explanation\n1+1?,2,3,,,A,Sum\n".encode("utf-8-sig")
+        self.client.post(f"/admin/core/quiz/{self.quiz.id}/change/", {
+            "chapter": self.quiz.chapter_id, "title": "Q", "is_published": "on",
+            "import_csv": SimpleUploadedFile("q.csv", data),
+        })
+        question = self.quiz.questions.get(text="1+1?")
+        self.assertEqual(question.choices.get(is_correct=True).text, "2")
