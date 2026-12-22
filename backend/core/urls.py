@@ -1,8 +1,9 @@
-from django.urls import path
+from django.urls import include, path
 
 from . import views
 
 urlpatterns = [
+    path("teacher/", include("core.teacher")),
     path("courses/", views.courses),
     path("courses/<int:course_id>/chapters/", views.chapters),
     path("chapters/<int:chapter_id>/", views.chapter_detail),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-
+import Teacher from "./Teacher.jsx";
 function useHash() {
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
@@ -296,6 +296,7 @@ export default function App() {
     const wait = new Promise((done) => setTimeout(done, 1200));
     Promise.allSettled([api("courses/"), wait]).then(() => setReady(true));
   }, []);
+  if (page === "teacher") return <Teacher />;
   if (!ready) {
     return (
       <div className="splash" role="status">

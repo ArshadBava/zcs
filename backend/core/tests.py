@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from .models import Chapter, Course
+from .models import Chapter, Course, Question
 
 
 class QuizApiTests(TestCase):
@@ -60,3 +60,53 @@ class MaterialTests(TestCase):
                 chapter.materials.create(kind="ppt", title=name, file=SimpleUploadedFile(name, b"x"))
             titles = [m["title"] for m in self.client.get(f"/api/chapters/{chapter.id}/").json()["materials"]]
         self.assertEqual(titles, ["a.pdf"])
+
+
+class TeacherPanelTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group, User
+
+        self.teacher = User.objects.create_user("t1", password="pass12345")
+        self.teacher.groups.add(Group.objects.create(name="Teachers"))
+        self.course = Course.objects.create(level="12", subject="Computer Science")
+        self.chapter = Chapter.objects.create(course=self.course, number=1, title="One")
+        self.quiz = self.chapter.quizzes.create(title="Quiz")
+
+    def post(self, url, data):
+        return self.client.post(url, data, content_type="application/json")
+
+    def test_needs_login(self):
+        self.assertEqual(self.client.get("/api/teacher/chapters/").status_code, 403)
+
+    def test_student_account_blocked(self):
+        from django.contrib.auth.models import User
+
+        User.objects.create_user("s1", password="pass12345")
+        self.assertEqual(self.post("/api/teacher/login/", {"username": "s1", "password": "pass12345"}).status_code, 400)
+
+    def test_login_and_csrf_cookie(self):
+        self.assertIn("csrftoken", self.client.get("/api/teacher/me/").cookies)
+        r = self.post("/api/teacher/login/", {"username": "t1", "password": "pass12345"})
+        self.assertEqual(r.json()["username"], "t1")
+
+    def test_question_rules(self):
+        self.client.force_login(self.teacher)
+        bad = {"quiz": self.quiz.id, "text": "Q?", "explanation": "", "choices": [
+            {"text": "a", "is_correct": True}, {"text": "b", "is_correct": True}]}
+        self.assertEqual(self.post("/api/teacher/questions/", bad).status_code, 400)
+        bad["choices"][1]["is_correct"] = False
+        r = self.post("/api/teacher/questions/", bad)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(Question.objects.get().choices.count(), 2)
+
+    def test_pdf_only_upload(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        import tempfile
+        from django.test import override_settings
+
+        self.client.force_login(self.teacher)
+        with override_settings(MEDIA_ROOT=tempfile.mkdtemp()):
+            data = lambda name: {"chapter": self.chapter.id, "kind": "notes", "title": "N",
+                                 "file": SimpleUploadedFile(name, b"%PDF-1.4")}
+            self.assertEqual(self.client.post("/api/teacher/materials/", data("a.pptx")).status_code, 400)
+            self.assertEqual(self.client.post("/api/teacher/materials/", data("a.pdf")).status_code, 201)
