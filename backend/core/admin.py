@@ -90,7 +90,7 @@ class QuizForm(forms.ModelForm):
 @admin.register(Quiz)
 class QuizAdmin(admin.ModelAdmin):
     form = QuizForm
-    list_display = ["title", "chapter", "is_published", "allow_retake"]
+    list_display = ["title", "chapter", "topic", "is_published", "allow_retake"]
     list_filter = ["is_published", "chapter__course"]
 
     def save_related(self, request, form, formsets, change):

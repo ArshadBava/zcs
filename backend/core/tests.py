@@ -38,3 +38,11 @@ class QuizApiTests(TestCase):
         })
         question = self.quiz.questions.get(text="1+1?")
         self.assertEqual(question.choices.get(is_correct=True).text, "2")
+
+    def test_practice_check(self):
+        r = self.client.post(self.url + "check/", {"question": self.q.id}, content_type="application/json")
+        self.assertEqual(r.json()["correct"], self.right.id)
+        self.quiz.allow_retake = False
+        self.quiz.save()
+        r = self.client.post(self.url + "check/", {"question": self.q.id}, content_type="application/json")
+        self.assertEqual(r.status_code, 404)

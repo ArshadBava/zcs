@@ -24,20 +24,72 @@ function Load({ path, children }) {
   return data ? children(data) : <p>Loading…</p>;
 }
 
-function Home() {
+const SUBJECTS = ["Computer Science", "Computer Application"];
+const FEATURES = [["Digital study materials", "Everything for a chapter in one place."],
+  ["PowerPoint presentations", "Download class slides."], ["Chapter-wise study notes", "Read or save PDF notes."],
+  ["Previous year questions", "Prepare with real exam papers."], ["Online MCQ practice", "Check each answer as you go."],
+  ["Interactive quizzes", "Get your score at once."]];
+
+const Icon = ({ subject }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
+    <path d={subject.includes("Application") ? "M3 4h18v16H3zM3 9h18M8 9v11" : "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"} />
+  </svg>
+);
+
+function Cards({ filter = () => true }) {
   return (
     <Load path="courses/">
-      {(courses) => ["Plus One", "Plus Two"].map((level) => (
-        <section key={level}>
-          <h2>{level}</h2>
-          {courses.filter((c) => c.level === level).map((c) => (
-            <a className="row" key={c.id} href={`#/course/${c.id}`}>{c.subject}</a>
+      {(courses) => (
+        <div className="grid">
+          {courses.filter(filter).map((c) => (
+            <a className="card" key={c.id} href={`#/course/${c.id}`}>
+              <Icon subject={c.subject} />
+              <h3>{c.level} {c.subject}</h3>
+              <span className="btn">Explore</span>
+            </a>
           ))}
-          {!courses.some((c) => c.level === level) && <p>No subjects yet.</p>}
-        </section>
-      ))}
+          {!courses.filter(filter).length && <p>No classes added yet.</p>}
+        </div>
+      )}
     </Load>
   );
+}
+
+function Home() {
+  return (
+    <>
+      <section className="hero">
+        <h1>Welcome to Z CS</h1>
+        <p className="sub">Your digital learning space for Computer Science and Computer Application.</p>
+        <p>Access study notes, presentations, previous year questions and chapter-wise quizzes anytime, anywhere.</p>
+        <a className="btn" href="#/subjects">Choose your subject</a>
+      </section>
+      <h2>Your classes</h2>
+      <Cards />
+      <h2>What you can do here</h2>
+      <div className="grid">
+        {FEATURES.map(([t, d]) => <div className="feature" key={t}><h3>{t}</h3><p>{d}</p></div>)}
+      </div>
+    </>
+  );
+}
+
+function Subjects() {
+  return (
+    <>
+      <h2>Choose a subject</h2>
+      <div className="grid">
+        {SUBJECTS.map((s) => (
+          <a className="card" key={s} href={`#/subject/${encodeURIComponent(s)}`}><Icon subject={s} /><h3>{s}</h3></a>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Subject({ id }) {
+  const name = decodeURIComponent(id);
+  return <><h2>{name}: choose your class</h2><Cards filter={(c) => c.subject === name} /></>;
 }
 
 function Course({ id }) {
@@ -83,8 +135,19 @@ function Chapter({ id }) {
             );
           })}
           <section>
-            <h3>Quizzes</h3>
-            {ch.quizzes.map((q) => <a className="row" key={q.id} href={`#/quiz/${q.id}`}>{q.title}</a>)}
+            <h3>Practice and quizzes</h3>
+            {[...new Set(ch.quizzes.map((q) => q.topic))].sort().map((topic) => (
+              <div key={topic}>
+                <h4>{topic || "Whole chapter"}</h4>
+                {ch.quizzes.filter((q) => q.topic === topic).map((q) => (
+                  <div className="row" key={q.id}>
+                    <span>{q.title}</span>
+                    {q.allow_retake && <a className="btn alt" href={`#/practice/${q.id}`}>Practise</a>}
+                    <a className="btn" href={`#/quiz/${q.id}`}>Start quiz</a>
+                  </div>
+                ))}
+              </div>
+            ))}
             {!ch.quizzes.length && <p>No quizzes yet.</p>}
           </section>
         </>
@@ -96,7 +159,59 @@ function Chapter({ id }) {
 const wasDone = (key) => { try { return !!localStorage.getItem(key); } catch { return false; } };
 const markDone = (key) => { try { localStorage.setItem(key, "1"); } catch { /* storage blocked */ } };
 
+const shuffle = (list) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const mix = (questions) => shuffle(questions).map((q) => ({ ...q, choices: shuffle(q.choices) }));
+const post = (path, body) =>
+  api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+function Practice({ quiz }) {
+  const [questions] = useState(() => mix(quiz.questions));
+  const [checked, setChecked] = useState({});
+  const [error, setError] = useState("");
+  async function pick(question, choice) {
+    setError("");
+    try {
+      const r = await post(`quizzes/${quiz.id}/check/`, { question });
+      setChecked((old) => ({ ...old, [question]: { ...r, chosen: choice } }));
+    } catch {
+      setError("Could not check the answer. Tap it again.");
+    }
+  }
+  return (
+    <>
+      {error && <p role="alert">{error}</p>}
+      {questions.map((q, i) => {
+        const r = checked[q.id];
+        return (
+          <fieldset key={q.id} disabled={!!r}>
+            <legend>{i + 1}. {q.text}</legend>
+            {q.choices.map((c) => {
+              const mark = r ? (c.id === r.correct ? "right" : c.id === r.chosen ? "wrong" : "") : "";
+              return (
+                <button type="button" className={`choice ${mark}`} key={c.id} onClick={() => pick(q.id, c.id)}>
+                  <span>{c.text}</span>
+                  {mark === "right" && <em>Correct answer</em>}
+                  {mark === "wrong" && <em>Your answer</em>}
+                </button>
+              );
+            })}
+            {r?.explanation && <p>{r.explanation}</p>}
+          </fieldset>
+        );
+      })}
+    </>
+  );
+}
+
 function Attempt({ quiz }) {
+  const [questions, setQuestions] = useState(() => mix(quiz.questions));
   const key = `done-quiz-${quiz.id}`;
   const [locked] = useState(() => !quiz.allow_retake && wasDone(key));
   const [answers, setAnswers] = useState({});
@@ -128,7 +243,7 @@ function Attempt({ quiz }) {
   return (
     <>
       {result && <p className="score" role="status">You scored {result.score} out of {result.total}</p>}
-      {quiz.questions.map((q, i) => {
+      {questions.map((q, i) => {
         const r = result?.results.find((x) => x.question === q.id);
         return (
           <fieldset key={q.id} disabled={!!result || busy}>
@@ -156,7 +271,7 @@ function Attempt({ quiz }) {
         </button>
       )}
       {result && quiz.allow_retake && (
-        <button className="btn" onClick={() => { setResult(null); setAnswers({}); }}>Try again</button>
+        <button className="btn" onClick={() => { setResult(null); setAnswers({}); setQuestions(mix(quiz.questions)); }}>Try again</button>
       )}
     </>
   );
@@ -165,20 +280,49 @@ function Attempt({ quiz }) {
 export default function App() {
   const hash = useHash();
   const [, page, id] = hash.split("/");
-  const Page = { course: Course, chapter: Chapter }[page];
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const wait = new Promise((done) => setTimeout(done, 1200));
+    Promise.allSettled([api("courses/"), wait]).then(() => setReady(true));
+  }, []);
+  if (!ready) {
+    return (
+      <div className="splash" role="status">
+        <img src="/logo.png" alt="Z CS" /><div className="spinner" /><span>Loading…</span>
+      </div>
+    );
+  }
+  const Page = { subjects: Subjects, subject: Subject, course: Course, chapter: Chapter }[page];
+  const isQuiz = page === "quiz" || page === "practice";
   return (
     <>
-      <header>
-        <a href="#/">StudyHub</a>
-        {page && <button onClick={() => history.back()}>Back</button>}
-      </header>
+      <header className="navbar">
+  <a href="#/" className="brand"><img src="/logo.png" alt="Z CS home" /></a>
+  <nav>
+    <a href="#/" className={!page ? "active" : ""}>Home</a>
+    <a href="#/subjects" className={page ? "active" : ""}>Subjects</a>
+    {page && <button onClick={() => history.back()}>Back</button>}
+  </nav>
+  <img className="partner" src="/zaitoon.png" alt="Zaitoon campus" />
+</header>
       <main key={hash}>
-        {page === "quiz" ? (
+        {isQuiz ? (
           <Load path={`quizzes/${id}/`}>
-            {(quiz) => <><h2>{quiz.title}</h2><Attempt quiz={quiz} /></>}
+            {(quiz) => (
+              <>
+                <h2>{quiz.title}</h2>
+                {page === "quiz" ? <Attempt quiz={quiz} />
+                  : quiz.allow_retake ? <Practice quiz={quiz} /> : <p>Practice is off for this quiz.</p>}
+              </>
+            )}
           </Load>
         ) : Page ? <Page id={id} /> : <Home />}
       </main>
+      <footer>
+        <img src="/logo-full.png" alt="Z CS. Learn. Practise. Excel." />
+        <p>Zaitoon International Campus</p>
+        <p>Computer Science &amp; Computer Application</p>
+      </footer>
     </>
   );
 }

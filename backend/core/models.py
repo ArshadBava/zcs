@@ -60,6 +60,7 @@ class Material(models.Model):
 class Quiz(models.Model):
     chapter = models.ForeignKey(Chapter, on_delete=models.CASCADE, related_name="quizzes")
     title = models.CharField(max_length=200)
+    topic = models.CharField(max_length=200, blank=True, help_text="Leave empty for a whole-chapter quiz.")
     is_published = models.BooleanField(default=False)
     allow_retake = models.BooleanField(default=True)
 

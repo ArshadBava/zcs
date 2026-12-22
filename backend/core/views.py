@@ -39,7 +39,7 @@ def chapter_detail(request, chapter_id):
              "url": request.build_absolute_uri(m.file.url)}
             for m in ch.materials.all()
         ],
-        "quizzes": list(ch.quizzes.filter(is_published=True).values("id", "title", "allow_retake")),
+        "quizzes": list(ch.quizzes.filter(is_published=True).values("id", "title", "topic", "allow_retake")),
     })
 
 
@@ -73,3 +73,16 @@ def quiz_submit(request, quiz_id):
         results.append({"question": q.id, "chosen": chosen, "correct": correct,
                         "is_right": is_right, "explanation": q.explanation})
     return Response({"score": score, "total": len(results), "results": results})
+
+
+@public(["POST"])
+def quiz_check(request, quiz_id):
+    """Practice mode: check one answer. Blocked for one-attempt quizzes."""
+    quiz = get_object_or_404(Quiz, pk=quiz_id, is_published=True, allow_retake=True)
+    data = request.data if isinstance(request.data, dict) else {}
+    try:
+        q = quiz.questions.get(pk=int(data.get("question")))
+    except (TypeError, ValueError, quiz.questions.model.DoesNotExist):
+        return Response({"error": "unknown question"}, status=400)
+    correct = q.choices.filter(is_correct=True).values_list("id", flat=True).first()
+    return Response({"correct": correct, "explanation": q.explanation})
