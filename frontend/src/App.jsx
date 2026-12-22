@@ -59,11 +59,22 @@ function Home() {
   return (
     <>
       <section className="hero">
-        <h1>Welcome to Z CS</h1>
-        <p className="sub">Your digital learning space for Computer Science and Computer Application.</p>
-        <p>Access study notes, presentations, previous year questions and chapter-wise quizzes anytime, anywhere.</p>
-        <a className="btn" href="#/subjects">Choose your subject</a>
-      </section>
+  <div className="hero-text">
+    <span className="eyebrow">Zaitoon International Campus</span>
+    <h1>Welcome to <span>Z CS</span></h1>
+    <p className="sub">Your digital learning space for Computer Science and Computer Application.</p>
+    <p className="lead">Access study notes, presentations, previous year questions and chapter-wise quizzes anytime, anywhere.</p>
+    <div className="hero-actions">
+      <a className="btn light" href="#/subjects">Choose your subject</a>
+      
+    </div>
+  </div>
+  <ol className="steps">
+    <li><b>Learn</b><span>Notes and slides for every chapter</span></li>
+    <li><b>Practise</b><span>MCQs with instant answers</span></li>
+    <li><b>Excel</b><span>Quizzes and previous year papers</span></li>
+  </ol>
+</section>
       <h2>Your classes</h2>
       <Cards />
       <h2>What you can do here</h2>
@@ -318,11 +329,33 @@ export default function App() {
           </Load>
         ) : Page ? <Page id={id} /> : <Home />}
       </main>
-      <footer>
-        <img src="/logo-full.png" alt="Z CS. Learn. Practise. Excel." />
-        <p>Zaitoon International Campus</p>
-        <p>Computer Science &amp; Computer Application</p>
-      </footer>
+      <footer className="site-footer">
+  <div className="footer-grid">
+    <div className="footer-brand">
+      <img src="/logo-full.png" alt="Z CS. Learn. Practise. Excel." />
+      <p>Zaitoon International Campus</p>
+      <p className="muted">Computer Science &amp; Computer Application</p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <a href="#/">Home</a>
+      <a href="#/subjects">Subjects</a>
+      <a href="#/subject/Computer%20Science">Computer Science</a>
+      <a href="#/subject/Computer%20Application">Computer Application</a>
+    </div>
+    <div>
+      <h4>What you get</h4>
+      <span>Study notes</span>
+      <span>Presentations</span>
+      <span>Previous year questions</span>
+      <span>MCQ practice and quizzes</span>
+    </div>
+  </div>
+  <div className="footer-bottom">
+    <span>© {new Date().getFullYear()} Arshad Bava. All rights reserved.</span>
+    <span className="tagline">Learn · Practise · Excel</span>
+  </div>
+</footer>
     </>
   );
 }
