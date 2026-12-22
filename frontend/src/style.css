@@ -1,6 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap");
 :root { --navy: #142b4d; --blue: #2563eb; --cyan: #06b6d4; --soft: #f5f7fa; --ink: #1e293b; --line: #dbe2ec; }
 * { box-sizing: border-box; }
+html { background: #fff; color-scheme: light; }
 body { margin: 0; background: #fff; color: var(--ink); font: 1.05rem/1.6 "Plus Jakarta Sans", system-ui, sans-serif; overflow-wrap: anywhere; }
 img { max-width: 100%; }
 h1, h2, h3 { color: var(--navy); line-height: 1.25; }

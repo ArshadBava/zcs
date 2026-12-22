@@ -46,3 +46,17 @@ class QuizApiTests(TestCase):
         self.quiz.save()
         r = self.client.post(self.url + "check/", {"question": self.q.id}, content_type="application/json")
         self.assertEqual(r.status_code, 404)
+
+
+class MaterialTests(TestCase):
+    def test_only_pdf_shown(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        with override_settings(MEDIA_ROOT=tempfile.mkdtemp()):
+            chapter = Chapter.objects.create(course=Course.objects.create(level="11", subject="CS"), number=1, title="T")
+            for name in ("a.pdf", "b.pptx"):
+                chapter.materials.create(kind="ppt", title=name, file=SimpleUploadedFile(name, b"x"))
+            titles = [m["title"] for m in self.client.get(f"/api/chapters/{chapter.id}/").json()["materials"]]
+        self.assertEqual(titles, ["a.pdf"])

@@ -37,7 +37,7 @@ def chapter_detail(request, chapter_id):
         "materials": [
             {"id": m.id, "kind": m.kind, "title": m.title,
              "url": request.build_absolute_uri(m.file.url)}
-            for m in ch.materials.all()
+            for m in ch.materials.all() if m.file.name.lower().endswith(".pdf")
         ],
         "quizzes": list(ch.quizzes.filter(is_published=True).values("id", "title", "topic", "allow_retake")),
     })

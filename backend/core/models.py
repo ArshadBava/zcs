@@ -53,6 +53,10 @@ class Material(models.Model):
     )
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
+    def clean(self):
+        if self.file and not self.file.name.lower().endswith(".pdf"):
+            raise ValidationError({"file": "Upload PDF only. Student tablets cannot open PowerPoint or Word files."})
+
     def __str__(self):
         return self.title
 
