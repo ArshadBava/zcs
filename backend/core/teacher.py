@@ -11,7 +11,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .admin import read_questions
-from .models import Chapter, Choice, Course, Material, Question, Quiz
+from django.db.models import ProtectedError
+
+from .models import Chapter, Choice, Course, ExamType, Material, Question, QuestionPaper, Quiz
 
 
 def is_teacher(user):
@@ -129,6 +131,38 @@ class QuestionSerializer(serializers.ModelSerializer):
         return question
 
 
+class ExamTypeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExamType
+        fields = ["id", "name", "group", "order", "label"]
+        read_only_fields = ["label"]
+
+
+class QuestionPaperSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = QuestionPaper
+        fields = ["id", "course", "exam_type", "title", "year", "paper_file", "answer_file", "is_published", "show_answer"]
+        extra_kwargs = {"title": {"required": False, "allow_blank": True}, "answer_file": {"required": False}}
+
+    def _pdf(self, f):
+        if not f.name.lower().endswith(".pdf"):
+            raise serializers.ValidationError("Upload PDF only.")
+        return f
+
+    validate_paper_file = _pdf
+    validate_answer_file = _pdf
+
+    def validate(self, a):
+        if not a.get("title") and not self.instance:
+            a["title"] = f"{a['exam_type'].name} {a['year']}"
+        old = self.instance
+        shows = a.get("show_answer", old.show_answer if old else False)
+        has = bool(a.get("answer_file") or (old and old.answer_file))
+        if shows and not has:
+            raise serializers.ValidationError("Upload the answer key first.")
+        return a
+
+
 class TeacherViewSet(viewsets.ModelViewSet):
     permission_classes = [IsTeacher]
     filter_by = None
@@ -137,6 +171,23 @@ class TeacherViewSet(viewsets.ModelViewSet):
         qs = super().get_queryset()
         value = self.request.query_params.get(self.filter_by) if self.filter_by else None
         return qs.filter(**{self.filter_by: value}) if value else qs
+
+
+class ExamTypeViewSet(TeacherViewSet):
+    queryset = ExamType.objects.all()
+    serializer_class = ExamTypeSerializer
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response({"detail": "Question papers use this exam type. Delete or move them first."}, status=400)
+
+
+class PaperViewSet(TeacherViewSet):
+    queryset = QuestionPaper.objects.select_related("exam_type")
+    serializer_class = QuestionPaperSerializer
+    filter_by = "course"
 
 
 class CourseViewSet(viewsets.ReadOnlyModelViewSet):
@@ -190,7 +241,8 @@ def import_questions(request, quiz_id):
 
 router = routers.SimpleRouter()
 for name, viewset in [("courses", CourseViewSet), ("chapters", ChapterViewSet), ("materials", MaterialViewSet),
-                      ("quizzes", QuizViewSet), ("questions", QuestionViewSet)]:
+                      ("quizzes", QuizViewSet), ("questions", QuestionViewSet),
+                      ("exam-types", ExamTypeViewSet), ("papers", PaperViewSet)]:
     router.register(name, viewset)
 
 urlpatterns = [

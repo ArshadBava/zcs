@@ -6,7 +6,7 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet
 
-from .models import Chapter, Choice, Course, Material, Question, Quiz
+from .models import Chapter, Choice, Course, ExamType, Material, Question, QuestionPaper, Quiz
 
 
 class ChoiceFormSet(BaseInlineFormSet):
@@ -110,3 +110,14 @@ class QuestionAdmin(admin.ModelAdmin):
     list_filter = ["quiz"]
     search_fields = ["text"]
     inlines = [ChoiceInline]
+
+
+@admin.register(ExamType)
+class ExamTypeAdmin(admin.ModelAdmin):
+    list_display = ["name", "group", "order"]
+
+
+@admin.register(QuestionPaper)
+class QuestionPaperAdmin(admin.ModelAdmin):
+    list_display = ["title", "course", "exam_type", "year", "is_published", "show_answer"]
+    list_filter = ["course", "exam_type", "is_published"]

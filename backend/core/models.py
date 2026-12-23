@@ -91,3 +91,35 @@ class Choice(models.Model):
 
     def __str__(self):
         return self.text
+
+
+class ExamType(models.Model):
+    name = models.CharField(max_length=100)
+    group = models.CharField(max_length=50, blank=True, help_text="For example Zaitoon or Government.")
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "group", "name"]
+        constraints = [models.UniqueConstraint(fields=["group", "name"], name="unique_exam_type")]
+
+    @property
+    def label(self):
+        return f"{self.group} {self.name}".strip()
+
+    def __str__(self):
+        return self.label
+
+
+class QuestionPaper(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="papers")
+    exam_type = models.ForeignKey(ExamType, on_delete=models.PROTECT, related_name="papers")
+    title = models.CharField(max_length=200)
+    year = models.CharField(max_length=9, help_text="For example 2025 or 2024-25.")
+    paper_file = models.FileField(upload_to="papers/%Y/", validators=[FileExtensionValidator(["pdf"]), max_size])
+    answer_file = models.FileField(upload_to="papers/%Y/", blank=True, validators=[FileExtensionValidator(["pdf"]), max_size])
+    is_published = models.BooleanField(default=False)
+    show_answer = models.BooleanField(default=False)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.title

@@ -82,6 +82,7 @@ function Chapters({ course, go }) {
   return (
     <div className="panel">
       <h2>Chapters</h2>
+      <button className="btn alt" onClick={() => go({ name: "papers", course })}>Question papers</button>
       <Note msg={msg} />
       {list?.map((c) => (
         <div className="row" key={c.id}>
@@ -250,6 +251,94 @@ function Quiz({ quiz }) {
   );
 }
 
+function Papers({ course }) {
+  const [list, reload] = useData(`papers/?course=${course.id}`);
+  const [types, reloadT] = useData("exam-types/");
+  const [msg, act] = useAct(reload);
+  const [tMsg, actT] = useAct(reloadT);
+  const [f, setF] = useState({ exam_type: "", year: "", title: "", paper: null, answer: null });
+  const [t, setT] = useState({ name: "", group: "Zaitoon" });
+  const [busy, setBusy] = useState(false);
+  const label = (id) => types?.find((x) => x.id === id)?.label || "";
+  const patch = (p, json, ok) => act(() => call(`papers/${p.id}/`, { method: "PATCH", json }), ok);
+
+  async function upload() {
+    const form = new FormData();
+    form.append("course", course.id); form.append("exam_type", f.exam_type); form.append("year", f.year.trim());
+    if (f.title.trim()) form.append("title", f.title.trim());
+    form.append("paper_file", f.paper);
+    if (f.answer) form.append("answer_file", f.answer);
+    setBusy(true);
+    if (await act(() => call("papers/", { method: "POST", form }), "Uploaded. It is hidden until you tap Publish.")) setF({ ...f, title: "", paper: null, answer: null });
+    setBusy(false);
+  }
+  return (
+    <>
+      <div className="panel">
+        <h2>Question papers</h2>
+        <Note msg={msg} />
+        {list?.map((p) => (
+          <div className="row" key={p.id}>
+            <span>{p.title} <em className="badge">{label(p.exam_type)}</em> <small>{p.year}</small></span>
+            <button className={`btn ${p.is_published ? "" : "alt"}`} onClick={() => patch(p, { is_published: !p.is_published })}>
+              {p.is_published ? "Published" : "Hidden: tap to publish"}
+            </button>
+            {p.answer_file ? (
+              <button className="btn alt" onClick={() => patch(p, { show_answer: !p.show_answer })}>
+                {p.show_answer ? "Answer key: shown" : "Answer key: hidden"}
+              </button>
+            ) : (
+              <label className="btn alt">Add answer key
+                <input type="file" accept=".pdf,application/pdf" hidden onChange={(e) => {
+                  const form = new FormData(); form.append("answer_file", e.target.files[0]);
+                  act(() => call(`papers/${p.id}/`, { method: "PATCH", form }), "Answer key added. Tap it to show it to students.");
+                }} />
+              </label>
+            )}
+            <a className="btn alt" href={new URL(p.paper_file, location.href).pathname} target="_blank" rel="noreferrer">View</a>
+            <button className="btn danger" onClick={() => confirm(`Delete "${p.title}"?`) && act(() => call(`papers/${p.id}/`, { method: "DELETE" }), "Deleted.")}>Delete</button>
+          </div>
+        ))}
+        {list && !list.length && <p>No papers yet for this class.</p>}
+        <h3>Upload a paper</h3>
+        <div className="tform">
+          <select value={f.exam_type} onChange={(e) => setF({ ...f, exam_type: e.target.value })}>
+            <option value="">Choose exam type</option>
+            {types?.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+          </select>
+          <input placeholder="Year, e.g. 2025 or 2024-25" value={f.year} maxLength={9} onChange={(e) => setF({ ...f, year: e.target.value })} />
+          <input placeholder="Title (optional)" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+        </div>
+        <div className="tform">
+          <label className="check">Question paper (PDF) <input type="file" accept=".pdf,application/pdf" key={f.paper ? "p" : "n"} onChange={(e) => setF({ ...f, paper: e.target.files[0] })} /></label>
+          <label className="check">Answer key (optional) <input type="file" accept=".pdf,application/pdf" key={f.answer ? "a" : "b"} onChange={(e) => setF({ ...f, answer: e.target.files[0] })} /></label>
+          <button className="btn" disabled={busy || !f.exam_type || !f.year.trim() || !f.paper} onClick={upload}>{busy ? "Uploading…" : "Upload"}</button>
+        </div>
+        <p className="hint">PDF only, 25 MB maximum. Leave the title empty to get one like "Unit Test 2025".</p>
+      </div>
+      <div className="panel">
+        <h2>Exam types</h2>
+        <Note msg={tMsg} />
+        {types?.map((x) => (
+          <div className="row" key={x.id}>
+            <span>{x.label}</span>
+            <button className="btn danger" onClick={() => confirm(`Delete exam type "${x.label}"?`) && actT(() => call(`exam-types/${x.id}/`, { method: "DELETE" }), "Deleted.")}>Delete</button>
+          </div>
+        ))}
+        <h3>Add an exam type</h3>
+        <div className="tform">
+          <input list="groups" placeholder="Group, e.g. Government" value={t.group} onChange={(e) => setT({ ...t, group: e.target.value })} />
+          <datalist id="groups"><option value="Zaitoon" /><option value="Government" /></datalist>
+          <input placeholder="Name, e.g. Model Exam" value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} />
+          <button className="btn" disabled={!t.name.trim()} onClick={async () => {
+            if (await actT(() => call("exam-types/", { method: "POST", json: { name: t.name.trim(), group: t.group.trim(), order: (types?.length || 0) + 1 } }), "Exam type added.")) setT({ ...t, name: "" });
+          }}>Add</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function Teacher() {
   const [me, setMe] = useState(undefined);
   const [view, setView] = useState({ name: "courses" });
@@ -259,6 +348,7 @@ export default function Teacher() {
   if (v.course) crumbs.push([v.course.label, { name: "chapters", course: v.course }]);
   if (v.chapter) crumbs.push([`${v.chapter.number}. ${v.chapter.title}`, { name: "chapter", course: v.course, chapter: v.chapter }]);
   if (v.quiz) crumbs.push([v.quiz.title, v]);
+  if (v.name === "papers") crumbs.push(["Question papers", v]);
   return (
     <>
       <div className="tbar">
@@ -282,6 +372,7 @@ export default function Teacher() {
             {v.name === "chapters" && <Chapters course={v.course} go={setView} />}
             {v.name === "chapter" && <Chapter course={v.course} chapter={v.chapter} go={setView} />}
             {v.name === "quiz" && <Quiz quiz={v.quiz} />}
+            {v.name === "papers" && <Papers course={v.course} />}
           </>
         )}
       </main>

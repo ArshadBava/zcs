@@ -86,3 +86,23 @@ def quiz_check(request, quiz_id):
         return Response({"error": "unknown question"}, status=400)
     correct = q.choices.filter(is_correct=True).values_list("id", flat=True).first()
     return Response({"correct": correct, "explanation": q.explanation})
+
+
+@public(["GET"])
+def papers(request, course_id):
+    course = get_object_or_404(Course, pk=course_id)
+    rows = list(course.papers.filter(is_published=True).select_related("exam_type"))
+    rows.sort(key=lambda p: p.exam_type.order)
+    rows.sort(key=lambda p: p.year, reverse=True)  # stable: newest year first, then exam order
+    link = lambda f: request.build_absolute_uri(f.url)
+    types = {}
+    for p in rows:
+        types.setdefault(p.exam_type_id, {"id": p.exam_type_id, "label": p.exam_type.label, "order": p.exam_type.order})
+    return Response({
+        "types": sorted(types.values(), key=lambda t: t["order"]),
+        "papers": [{
+            "id": p.id, "title": p.title, "year": p.year, "exam_type": p.exam_type_id,
+            "paper": link(p.paper_file),
+            "answer": link(p.answer_file) if p.show_answer and p.answer_file else None,
+        } for p in rows],
+    })

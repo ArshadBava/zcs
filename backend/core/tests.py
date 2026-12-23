@@ -110,3 +110,49 @@ class TeacherPanelTests(TestCase):
                                  "file": SimpleUploadedFile(name, b"%PDF-1.4")}
             self.assertEqual(self.client.post("/api/teacher/materials/", data("a.pptx")).status_code, 400)
             self.assertEqual(self.client.post("/api/teacher/materials/", data("a.pdf")).status_code, 201)
+
+
+class PaperTests(TestCase):
+    def setUp(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        self.override = override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        from .models import ExamType, QuestionPaper
+
+        self.course = Course.objects.create(level="12", subject="Computer Science")
+        self.type = ExamType.objects.first()
+        pdf = lambda n: SimpleUploadedFile(n, b"%PDF-1.4")
+        self.live = QuestionPaper.objects.create(course=self.course, exam_type=self.type, title="Live", year="2025",
+                                                 paper_file=pdf("a.pdf"), answer_file=pdf("k.pdf"), is_published=True)
+        QuestionPaper.objects.create(course=self.course, exam_type=self.type, title="Draft", year="2024",
+                                     paper_file=pdf("b.pdf"))
+
+    def test_exam_types_seeded(self):
+        self.assertGreaterEqual(self.type.__class__.objects.count(), 6)
+
+    def test_only_published_and_answer_hidden(self):
+        data = self.client.get(f"/api/courses/{self.course.id}/papers/").json()
+        self.assertEqual([p["title"] for p in data["papers"]], ["Live"])
+        self.assertIsNone(data["papers"][0]["answer"])
+        self.live.show_answer = True
+        self.live.save()
+        data = self.client.get(f"/api/courses/{self.course.id}/papers/").json()
+        self.assertTrue(data["papers"][0]["answer"].endswith(".pdf"))
+
+    def test_teacher_upload_rules(self):
+        from django.contrib.auth.models import User
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.client.force_login(User.objects.create_superuser("boss", "b@example.com", "pw"))
+        body = lambda name: {"course": self.course.id, "exam_type": self.type.id, "year": "2025",
+                             "paper_file": SimpleUploadedFile(name, b"%PDF-1.4")}
+        self.assertEqual(self.client.post("/api/teacher/papers/", body("x.docx")).status_code, 400)
+        r = self.client.post("/api/teacher/papers/", body("x.pdf"))
+        self.assertEqual(r.status_code, 201)
+        self.assertIn("2025", r.json()["title"])
+        r = self.client.patch(f"/api/teacher/papers/{r.json()['id']}/", {"show_answer": True}, content_type="application/json")
+        self.assertEqual(r.status_code, 400)

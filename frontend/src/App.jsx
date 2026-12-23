@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Papers, { CourseTabs } from "./Papers.jsx";
 import Teacher from "./Teacher.jsx";
 function useHash() {
   const [hash, setHash] = useState(location.hash);
@@ -108,6 +109,7 @@ function Course({ id }) {
     <Load path={`courses/${id}/chapters/`}>
       {(chapters) => (
         <section>
+          <CourseTabs id={id} active="chapters" />
           <h2>Chapters</h2>
           {chapters.map((c) => (
             <a className="row" key={c.id} href={`#/chapter/${c.id}`}><b>{c.number}</b>{c.title}</a>
@@ -304,7 +306,7 @@ export default function App() {
       </div>
     );
   }
-  const Page = { subjects: Subjects, subject: Subject, course: Course, chapter: Chapter }[page];
+  const Page = { subjects: Subjects, subject: Subject, course: Course, chapter: Chapter , papers: Papers}[page];
   const isQuiz = page === "quiz" || page === "practice";
   return (
     <>
